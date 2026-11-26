@@ -112,17 +112,19 @@ export function invalidateProductCache() {
 }
 
 export function updateMemoryCacheWithProduct(product: ProductRecord) {
-  if (!memoryProductCache) {
-    memoryProductCache = [product]
-  } else {
-    const idx = memoryProductCache.findIndex((p) => p.id === product.id)
-    if (idx >= 0) {
-      memoryProductCache[idx] = product
-    } else {
-      memoryProductCache.push(product)
-    }
-  }
   deletedProductIds.delete(product.id)
+  if (!memoryProductCache || memoryProductCache.length === 0) {
+    // Do not populate cache with a single partial item; force next getProducts() to load full catalog
+    memoryProductCache = null
+    lastCacheTimestamp = 0
+    return
+  }
+  const idx = memoryProductCache.findIndex((p) => p.id === product.id)
+  if (idx >= 0) {
+    memoryProductCache[idx] = product
+  } else {
+    memoryProductCache.push(product)
+  }
   lastCacheTimestamp = Date.now()
 }
 

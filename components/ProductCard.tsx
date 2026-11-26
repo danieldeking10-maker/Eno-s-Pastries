@@ -1,3 +1,6 @@
+'use client'
+
+import { useState } from 'react'
 import Image from 'next/image'
 
 export interface Product {
@@ -18,29 +21,53 @@ interface ProductCardProps {
   index?: number
 }
 
+function isValidImageSrc(src?: string | null): src is string {
+  if (!src || typeof src !== 'string') return false
+  const trimmed = src.trim()
+  return (
+    trimmed.startsWith('https://') ||
+    trimmed.startsWith('http://') ||
+    trimmed.startsWith('/') ||
+    trimmed.startsWith('data:image/')
+  )
+}
+
 export default function ProductCard({ product, onAddToCart, index = 0 }: ProductCardProps) {
+  const [imageError, setImageError] = useState(false)
+
   if (!product) return null
 
   const priceNum = Number(product.price) || 0
+  const hasValidImage = !imageError && isValidImageSrc(product.imageUrl)
 
   return (
     <div
       className={`product-card glassmorphism rounded-2xl overflow-hidden shadow-xl hover:shadow-2xl transition-all duration-500 transform hover:-translate-y-2 ${
         product.bestseller ? 'animate-glow' : ''
       } animate-fade-in-up`}
-      style={{ animationDelay: `${index * 0.1}s` }}
+      style={{ animationDelay: `${Math.min(index, 8) * 0.08}s` }}
     >
       <div className="relative overflow-hidden h-56 w-full bg-stone-100">
-        {product.imageUrl ? (
-          <Image
-            src={product.imageUrl}
-            alt={product.name || 'Product'}
-            fill
-            sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
-            className="object-cover transition-transform duration-500 hover:scale-105"
-            referrerPolicy="no-referrer"
-            unoptimized={product.imageUrl.startsWith('data:')}
-          />
+        {hasValidImage ? (
+          product.imageUrl!.trim().startsWith('data:') ? (
+            <img
+              src={product.imageUrl!.trim()}
+              alt={product.name || 'Product'}
+              onError={() => setImageError(true)}
+              className="w-full h-full object-cover transition-transform duration-500 hover:scale-105"
+            />
+          ) : (
+            <Image
+              src={product.imageUrl!.trim()}
+              alt={product.name || 'Product'}
+              fill
+              sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
+              className="object-cover transition-transform duration-500 hover:scale-105"
+              referrerPolicy="no-referrer"
+              unoptimized
+              onError={() => setImageError(true)}
+            />
+          )
         ) : (
           <div className="w-full h-full flex items-center justify-center text-amber-900/30 text-4xl">
             🥐
