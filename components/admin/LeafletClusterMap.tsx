@@ -8,7 +8,13 @@ import 'leaflet-defaulticon-compatibility/dist/leaflet-defaulticon-compatibility
 import 'leaflet-defaulticon-compatibility'
 
 import type { DeliveryCluster } from '@/components/DeliveryClusterMap'
-import { BAKERY_HQ } from '@/components/DeliveryClusterMap'
+
+const DEFAULT_HQ = {
+  name: "Eno's Pastries Bakery HQ",
+  address: 'Independence Avenue, Ridge, Accra, Ghana',
+  lat: 5.558,
+  lng: -0.197,
+}
 
 // ─── Custom Marker Icons ────────────────────────────────────────────────────
 
@@ -62,20 +68,28 @@ function clusterIcon(stopIndex: number, orderCount: number, isSelected: boolean)
 
 // ─── Auto-fit map to all markers ────────────────────────────────────────────
 
-function FitBounds({ clusters }: { clusters: DeliveryCluster[] }) {
+interface HqInfo {
+  name: string
+  address: string
+  lat: number
+  lng: number
+}
+
+function FitBounds({ clusters, hq }: { clusters: DeliveryCluster[]; hq: HqInfo }) {
   const map = useMap()
 
   useEffect(() => {
+    map.invalidateSize()
     const points: [number, number][] = [
-      [BAKERY_HQ.lat, BAKERY_HQ.lng],
+      [hq.lat, hq.lng],
       ...clusters.map((c) => [c.centerLat, c.centerLng] as [number, number]),
     ]
     if (points.length > 1) {
       map.fitBounds(L.latLngBounds(points), { padding: [40, 40] })
     } else {
-      map.setView([BAKERY_HQ.lat, BAKERY_HQ.lng], 12)
+      map.setView([hq.lat, hq.lng], 12)
     }
-  }, [clusters, map])
+  }, [clusters, hq.lat, hq.lng, map])
 
   return null
 }
@@ -86,12 +100,18 @@ interface Props {
   clusters: DeliveryCluster[]
   selectedCluster: DeliveryCluster | null
   onClusterClick: (cluster: DeliveryCluster) => void
+  hq?: HqInfo
 }
 
-export default function LeafletClusterMap({ clusters, selectedCluster, onClusterClick }: Props) {
+export default function LeafletClusterMap({
+  clusters,
+  selectedCluster,
+  onClusterClick,
+  hq = DEFAULT_HQ,
+}: Props) {
   return (
     <MapContainer
-      center={[BAKERY_HQ.lat, BAKERY_HQ.lng]}
+      center={[hq.lat, hq.lng]}
       zoom={12}
       scrollWheelZoom={false}
       style={{ width: '100%', height: '100%', minHeight: '480px' }}
@@ -103,14 +123,14 @@ export default function LeafletClusterMap({ clusters, selectedCluster, onCluster
       />
 
       {/* Auto-fit bounds whenever clusters change */}
-      <FitBounds clusters={clusters} />
+      <FitBounds clusters={clusters} hq={hq} />
 
       {/* Bakery HQ marker */}
-      <Marker position={[BAKERY_HQ.lat, BAKERY_HQ.lng]} icon={hqIcon}>
+      <Marker position={[hq.lat, hq.lng]} icon={hqIcon}>
         <Popup>
-          <strong>{BAKERY_HQ.name}</strong>
+          <strong>{hq.name}</strong>
           <br />
-          {BAKERY_HQ.address}
+          {hq.address}
         </Popup>
       </Marker>
 

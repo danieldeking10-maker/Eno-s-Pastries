@@ -522,6 +522,7 @@ export default function DeliveryClusterMap() {
                   clusters={clusters}
                   selectedCluster={selectedCluster}
                   onClusterClick={setSelectedCluster}
+                  hq={BAKERY_HQ}
                 />
               )}
             </div>

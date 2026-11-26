@@ -69,7 +69,12 @@ export async function GET(request: Request) {
     }
 
     if (!prismaSuccess) {
-      orders = await getOrdersFromSupabase(where)
+      orders = await getOrdersFromSupabase({
+        email: email || undefined,
+        phone: phone || undefined,
+        query: query || undefined,
+        isAdmin,
+      })
     }
 
     return NextResponse.json(orders)
