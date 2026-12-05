@@ -141,12 +141,14 @@ export async function recordVerifiedPayment(reference: string, orderId: string, 
 
     if (fullOrder) {
       fullOrder.paidAt = paidAt
-      sendPaymentReceiptEmail(fullOrder, transaction).catch((err) =>
-        console.warn('[Resend] Payment receipt email failed:', err)
-      )
-      sendAdminOrderNotification(fullOrder).catch((err) =>
-        console.warn('[Resend] Admin payment alert failed:', err)
-      )
+      const emailResults = await Promise.allSettled([
+        sendPaymentReceiptEmail(fullOrder, transaction),
+        sendAdminOrderNotification(fullOrder),
+      ])
+      emailResults.forEach((result) => {
+        if (result.status === 'rejected') console.warn('[Resend] Payment notification failed:', result.reason)
+        else if (!result.value.success) console.warn('[Resend] Payment notification failed:', result.value.error)
+      })
     }
   } catch (emailErr) {
     console.warn('[Resend] Payment notification dispatch error:', emailErr)

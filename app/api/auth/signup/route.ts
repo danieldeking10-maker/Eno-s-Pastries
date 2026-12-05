@@ -66,9 +66,8 @@ export async function POST(request: Request) {
     // Send welcome email via Resend template 'welcome-enos-pastries'
     try {
       const { sendWelcomeEmail } = await import('@/lib/email')
-      sendWelcomeEmail(email, name || email.split('@')[0]).catch((err) =>
-        console.warn('[Resend] Welcome email failed:', err)
-      )
+      const emailResult = await sendWelcomeEmail(email, name || email.split('@')[0])
+      if (!emailResult.success) console.warn('[Resend] Welcome email failed:', emailResult.error)
     } catch (emailErr) {
       console.warn('[Resend] Welcome email dispatch error:', emailErr)
     }

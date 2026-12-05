@@ -65,9 +65,9 @@ function readEnvKey(key: string): string {
 
 export function getResendApiKey(): string {
   const envKey = (process.env.RESEND_API_KEY || '').replace(/[\s'"\r\n]/g, '')
-  if (envKey && /^re_[A-Za-z0-9_]+$/.test(envKey)) return envKey
+  if (envKey && /^re_[A-Za-z0-9_-]+$/.test(envKey)) return envKey
   const fileKey = readEnvKey('RESEND_API_KEY').replace(/[\s'"\r\n]/g, '')
-  if (fileKey && /^re_[A-Za-z0-9_]+$/.test(fileKey)) return fileKey
+  if (fileKey && /^re_[A-Za-z0-9_-]+$/.test(fileKey)) return fileKey
   return ''
 }
 
@@ -119,9 +119,18 @@ export async function sendEmail({
     return { success: false, error: 'No recipient email addresses provided' }
   }
 
+  const invalidRecipients = recipients.filter((email) => !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))
+  if (invalidRecipients.length > 0) {
+    return { success: false, error: 'One or more recipient email addresses are invalid' }
+  }
+
   const from = getSenderEmail()
 
   try {
+    if (!/^.+<[^@\s]+@[^@\s]+\.[^@\s]+>$/.test(from) && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(from)) {
+      return { success: false, error: 'RESEND_FROM_EMAIL is invalid' }
+    }
+
     const payload: Record<string, any> = {
       from,
       to: recipients,
@@ -140,6 +149,8 @@ export async function sendEmail({
 
     if (replyTo) payload.reply_to = replyTo
 
+    const controller = new AbortController()
+    const timeout = setTimeout(() => controller.abort(), 15_000)
     const response = await fetch('https://api.resend.com/emails', {
       method: 'POST',
       headers: {
@@ -147,7 +158,9 @@ export async function sendEmail({
         'Content-Type': 'application/json',
       },
       body: JSON.stringify(payload),
+      signal: controller.signal,
     })
+    clearTimeout(timeout)
 
     const data = await response.json().catch(() => ({}))
 

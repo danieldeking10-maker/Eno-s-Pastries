@@ -201,12 +201,14 @@ export async function POST(request: Request) {
 
     // Trigger transactional emails via Resend
     try {
-      sendOrderConfirmationEmail(order).catch((err) =>
-        console.warn('[Resend] Customer order confirmation failed:', err)
-      )
-      sendAdminOrderNotification(order).catch((err) =>
-        console.warn('[Resend] Admin order alert failed:', err)
-      )
+      const emailResults = await Promise.allSettled([
+        sendOrderConfirmationEmail(order),
+        sendAdminOrderNotification(order),
+      ])
+      emailResults.forEach((result) => {
+        if (result.status === 'rejected') console.warn('[Resend] Order notification failed:', result.reason)
+        else if (!result.value.success) console.warn('[Resend] Order notification failed:', result.value.error)
+      })
     } catch (emailErr) {
       console.warn('[Resend] Order notification dispatch error:', emailErr)
     }

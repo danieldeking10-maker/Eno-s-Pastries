@@ -118,9 +118,8 @@ export async function PUT(
     if (updated && status !== order.status) {
       try {
         const { sendOrderStatusUpdateEmail } = await import('@/lib/email')
-        sendOrderStatusUpdateEmail(updated, status, body.customerNote || body.statusNote).catch((err) =>
-          console.warn('[Resend] Status update email dispatch error:', err)
-        )
+        const emailResult = await sendOrderStatusUpdateEmail(updated, status, body.customerNote || body.statusNote)
+        if (!emailResult.success) console.warn('[Resend] Status update email failed:', emailResult.error)
       } catch (emailErr) {
         console.warn('[Resend] Status update notification error:', emailErr)
       }

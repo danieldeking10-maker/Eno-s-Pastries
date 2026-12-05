@@ -274,9 +274,15 @@ export async function POST(request: Request) {
             }
           }),
         }
-        sendOrderConfirmationEmail(demoOrder).catch((e) => console.warn('[Resend] Demo confirmation notice:', e))
-        sendPaymentReceiptEmail(demoOrder, { reference, channel: 'DEMO' }).catch((e) => console.warn('[Resend] Demo receipt notice:', e))
-        sendAdminOrderNotification(demoOrder).catch((e) => console.warn('[Resend] Demo admin alert notice:', e))
+        const emailResults = await Promise.allSettled([
+          sendOrderConfirmationEmail(demoOrder),
+          sendPaymentReceiptEmail(demoOrder, { reference, channel: 'DEMO' }),
+          sendAdminOrderNotification(demoOrder),
+        ])
+        emailResults.forEach((result) => {
+          if (result.status === 'rejected') console.warn('[Resend] Demo email failed:', result.reason)
+          else if (!result.value.success) console.warn('[Resend] Demo email failed:', result.value.error)
+        })
       } catch (e) {
         console.warn('[Resend] Demo email trigger error:', e)
       }
@@ -433,8 +439,14 @@ export async function POST(request: Request) {
           }
         }),
       }
-      sendOrderConfirmationEmail(emailOrder).catch((e) => console.warn('[Resend] Checkout order confirmation failed:', e))
-      sendAdminOrderNotification(emailOrder).catch((e) => console.warn('[Resend] Checkout admin alert failed:', e))
+      const emailResults = await Promise.allSettled([
+        sendOrderConfirmationEmail(emailOrder),
+        sendAdminOrderNotification(emailOrder),
+      ])
+      emailResults.forEach((result) => {
+        if (result.status === 'rejected') console.warn('[Resend] Checkout email failed:', result.reason)
+        else if (!result.value.success) console.warn('[Resend] Checkout email failed:', result.value.error)
+      })
     } catch (emailErr) {
       console.warn('[Resend] Checkout email dispatch error:', emailErr)
     }

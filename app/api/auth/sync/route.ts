@@ -45,9 +45,8 @@ export async function POST(request: Request) {
     // Dispatch welcome email via Resend for newly synced customer
     try {
       const { sendWelcomeEmail } = await import('@/lib/email')
-      sendWelcomeEmail(email, name || email.split('@')[0]).catch((err) =>
-        console.warn('[Resend] OAuth welcome email skipped or failed:', err)
-      )
+      const emailResult = await sendWelcomeEmail(email, name || email.split('@')[0])
+      if (!emailResult.success) console.warn('[Resend] OAuth welcome email failed:', emailResult.error)
     } catch {}
 
     const sessionCookie = createSessionCookieValue({ email, role })
