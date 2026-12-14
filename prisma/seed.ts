@@ -51,7 +51,7 @@ async function main() {
     },
     {
       name: "Cocoa Drink",
-      description: "Rich and creamy cocoa drink",
+      description: "Rich and creamy cocoa drink (250ml bottle)",
       price: 2.50,
       imageUrl: "https://coresg-normal.trae.ai/api/ide/v1/text_to_image?prompt=rich%20creamy%20cocoa%20drink%20in%20a%20glass&image_size=square_hd",
       category: "Drink",
@@ -60,7 +60,7 @@ async function main() {
     },
     {
       name: "Vanilla Yoghurt",
-      description: "Smooth vanilla yoghurt",
+      description: "Smooth vanilla yoghurt (250ml pot)",
       price: 3.00,
       imageUrl: "https://coresg-normal.trae.ai/api/ide/v1/text_to_image?prompt=smooth%20vanilla%20yoghurt%20in%20a%20bowl&image_size=square_hd",
       category: "Drink",
@@ -69,7 +69,7 @@ async function main() {
     },
     {
       name: "Strawberry Yoghurt",
-      description: "Delicious strawberry yoghurt",
+      description: "Delicious strawberry yoghurt (250ml pot)",
       price: 3.00,
       imageUrl: "https://coresg-normal.trae.ai/api/ide/v1/text_to_image?prompt=delicious%20strawberry%20yoghurt%20in%20a%20bowl&image_size=square_hd",
       category: "Drink",

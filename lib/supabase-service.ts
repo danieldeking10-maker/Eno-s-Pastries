@@ -11,10 +11,24 @@ export interface ProductRecord {
   category: string
   ingredients: string[]
   available: boolean
+  size?: string | null
   createdAt?: string | Date
   updatedAt?: string | Date
   _supabaseSynced?: boolean
   _supabaseWarning?: string
+}
+
+// Drink volumes shown to customers so they know the serving size to expect.
+// Keyed by lowercase product name; derives from existing rows with no DB migration.
+const DRINK_SIZES: Record<string, string> = {
+  'cocoa drink': '250ml',
+  'vanilla yoghurt': '250ml',
+  'strawberry yoghurt': '250ml',
+}
+
+function getDrinkSize(name?: string | null): string | null {
+  if (!name) return null
+  return DRINK_SIZES[name.trim().toLowerCase()] ?? null
 }
 
 export const DEFAULT_PRODUCTS: ProductRecord[] = [
@@ -71,32 +85,35 @@ export const DEFAULT_PRODUCTS: ProductRecord[] = [
   {
     id: '462cd743-4881-4285-a334-cc615c57cae8',
     name: 'Cocoa Drink',
-    description: 'Rich and creamy cocoa drink',
+    description: 'Rich and creamy cocoa drink (250ml bottle)',
     price: 2.50,
     imageUrl: 'https://coresg-normal.trae.ai/api/ide/v1/text_to_image?prompt=rich%20creamy%20cocoa%20drink%20in%20a%20glass&image_size=square_hd',
     category: 'Drink',
     ingredients: ['Cocoa Powder', 'Milk', 'Sugar'],
     available: true,
+    size: '250ml',
   },
   {
     id: '462cd743-4881-4285-a334-cc615c57cae9',
     name: 'Vanilla Yoghurt',
-    description: 'Smooth vanilla yoghurt',
+    description: 'Smooth vanilla yoghurt (250ml pot)',
     price: 3.00,
     imageUrl: 'https://coresg-normal.trae.ai/api/ide/v1/text_to_image?prompt=smooth%20vanilla%20yoghurt%20in%20a%20bowl&image_size=square_hd',
     category: 'Drink',
     ingredients: ['Yoghurt', 'Vanilla Extract', 'Sugar'],
     available: true,
+    size: '250ml',
   },
   {
     id: '462cd743-4881-4285-a334-cc615c57caea',
     name: 'Strawberry Yoghurt',
-    description: 'Delicious strawberry yoghurt',
+    description: 'Delicious strawberry yoghurt (250ml pot)',
     price: 3.00,
     imageUrl: 'https://coresg-normal.trae.ai/api/ide/v1/text_to_image?prompt=delicious%20strawberry%20yoghurt%20in%20a%20bowl&image_size=square_hd',
     category: 'Drink',
     ingredients: ['Yoghurt', 'Strawberries', 'Sugar'],
     available: true,
+    size: '250ml',
   },
 ]
 
@@ -163,6 +180,7 @@ function formatProduct(p: any): ProductRecord {
     category: cat,
     ingredients,
     available: p.available !== false,
+    size: p.size ? String(p.size) : getDrinkSize(p.name),
     createdAt: p.createdat || p.createdAt || p.created_at || new Date().toISOString(),
     updatedAt: p.updatedat || p.updatedAt || p.updated_at || new Date().toISOString(),
   }
@@ -178,6 +196,7 @@ function formatPrismaProduct(p: any): ProductRecord {
     category: p.category || 'Pastry',
     ingredients: parseIngredients(p.ingredients),
     available: p.available !== false,
+    size: (p as any).size ? String((p as any).size) : getDrinkSize(p.name),
     createdAt: p.createdAt ? new Date(p.createdAt).toISOString() : new Date().toISOString(),
     updatedAt: p.updatedAt ? new Date(p.updatedAt).toISOString() : new Date().toISOString(),
   }

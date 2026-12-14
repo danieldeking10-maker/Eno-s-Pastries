@@ -13,6 +13,7 @@ export interface Product {
   ingredients: string[]
   available: boolean
   bestseller?: boolean
+  size?: string | null
 }
 
 interface ProductCardProps {
@@ -80,7 +81,24 @@ export default function ProductCard({ product, onAddToCart, index = 0 }: Product
         )}
       </div>
       <div className="p-6">
-        <div className="text-sm text-amber-700 font-medium mb-2">{product.category || 'Pastry'}</div>
+        <div className="flex items-center gap-2 mb-2">
+          <span className="text-sm text-amber-700 font-medium">{product.category || 'Pastry'}</span>
+          {product.size && (
+            <span className="inline-flex items-center gap-1 bg-sky-50 text-sky-700 border border-sky-200 text-[11px] font-bold px-2 py-0.5 rounded-full">
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                width="11"
+                height="11"
+                viewBox="0 0 24 24"
+                fill="currentColor"
+                aria-hidden="true"
+              >
+                <path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z" />
+              </svg>
+              {product.size}
+            </span>
+          )}
+        </div>
         <h3 className="text-xl font-semibold text-stone-800 mb-2">{product.name || 'Pastry Item'}</h3>
         {product.description && (
           <p className="text-stone-600 mb-4 text-sm line-clamp-2">{product.description}</p>

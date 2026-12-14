@@ -247,6 +247,14 @@ export async function POST(request: Request) {
 
     // Demo mode fallback helper for environments with invalid or unconfigured Paystack keys
     const handleDemoFallback = async (reason?: string) => {
+      // Never auto-complete an order or notify the administrator without a
+      // backend-verified payment in production.
+      if (process.env.NODE_ENV === 'production' && process.env.ENABLE_DEMO_PAYMENT !== 'true') {
+        return NextResponse.json(
+          { error: 'Payment gateway is unavailable right now. Please try again later or contact the bakery.' },
+          { status: 502 }
+        )
+      }
       console.log(`[Paystack Init] Demo mode fallback triggered (${reason || 'no key'})`)
       if (order) {
         await prisma.order.update({
@@ -421,35 +429,11 @@ export async function POST(request: Request) {
       }).catch(() => {})
     }
 
-    // Trigger order confirmation email to customer & kitchen alert to admin
-    try {
-      const { sendOrderConfirmationEmail, sendAdminOrderNotification } = await import('@/lib/email')
-      const emailOrder = {
-        ...orderWithReference,
-        paystackReference: finalReference,
-        totalAmount: calculatedTotal,
-        wholesaleDiscount,
-        orderType: effectiveOrderType,
-        items: itemsToCreate.map((item) => {
-          const p = remoteProducts.find((x) => x.id === item.productId) || localProducts.find((x) => x.id === item.productId)
-          return {
-            ...item,
-            name: p?.name,
-            product: p || null,
-          }
-        }),
-      }
-      const emailResults = await Promise.allSettled([
-        sendOrderConfirmationEmail(emailOrder),
-        sendAdminOrderNotification(emailOrder),
-      ])
-      emailResults.forEach((result) => {
-        if (result.status === 'rejected') console.warn('[Resend] Checkout email failed:', result.reason)
-        else if (!result.value.success) console.warn('[Resend] Checkout email failed:', result.value.error)
-      })
-    } catch (emailErr) {
-      console.warn('[Resend] Checkout email dispatch error:', emailErr)
-    }
+    // No confirmation or administrator emails are sent at this stage.
+    // The order is created as PENDING and is only marked completed
+    // (CONFIRMED) and sent to the administrator after the backend verifies
+    // the Paystack transaction really succeeded — see recordVerifiedPayment
+    // in lib/paystack-payment.ts, fired from the callback/webhook.
 
     return NextResponse.json({
       authorizationUrl,

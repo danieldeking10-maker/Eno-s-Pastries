@@ -106,6 +106,27 @@ export async function recordVerifiedPayment(reference: string, orderId: string, 
     paidAt,
   }
 
+  // Backend confirmation guard: both the Paystack callback and the webhook
+  // can report the same successful payment. Detect whether it was already
+  // recorded so the order is completed and sent to the administrator
+  // exactly once — and only after the backend has verified the transaction
+  // with Paystack (status === 'success', amount/email/order matched by callers).
+  let alreadyPaid = false
+  try {
+    const existing = await prisma.order.findUnique({
+      where: { id: orderId },
+      select: { paystackTransactionId: true },
+    })
+    alreadyPaid = !!existing?.paystackTransactionId
+  } catch {}
+  if (!alreadyPaid) {
+    try {
+      const { getOrderByIdFromSupabase } = await import('@/lib/supabase-service')
+      const supabaseOrder = await getOrderByIdFromSupabase(orderId)
+      alreadyPaid = !!supabaseOrder?.paystackTransactionId
+    } catch {}
+  }
+
   let prismaUpdated = false
   try {
     const updated = await prisma.order.updateMany({
@@ -123,35 +144,38 @@ export async function recordVerifiedPayment(reference: string, orderId: string, 
     console.warn('Supabase payment sync skipped:', error)
   }
 
-  // Trigger customer payment receipt & admin notification via Resend
-  try {
-    const { sendPaymentReceiptEmail, sendAdminOrderNotification } = await import('@/lib/email')
-    let fullOrder: any = null
+  // Send the customer receipt and administrator notification only the first
+  // time this backend-verified payment is recorded.
+  if (!alreadyPaid) {
     try {
-      fullOrder = await prisma.order.findUnique({
-        where: { id: orderId },
-        include: { items: { include: { product: true } } },
-      })
-    } catch {}
+      const { sendPaymentReceiptEmail, sendAdminOrderNotification } = await import('@/lib/email')
+      let fullOrder: any = null
+      try {
+        fullOrder = await prisma.order.findUnique({
+          where: { id: orderId },
+          include: { items: { include: { product: true } } },
+        })
+      } catch {}
 
-    if (!fullOrder) {
-      const { getOrderByIdFromSupabase } = await import('@/lib/supabase-service')
-      fullOrder = await getOrderByIdFromSupabase(orderId)
-    }
+      if (!fullOrder) {
+        const { getOrderByIdFromSupabase } = await import('@/lib/supabase-service')
+        fullOrder = await getOrderByIdFromSupabase(orderId)
+      }
 
-    if (fullOrder) {
-      fullOrder.paidAt = paidAt
-      const emailResults = await Promise.allSettled([
-        sendPaymentReceiptEmail(fullOrder, transaction),
-        sendAdminOrderNotification(fullOrder),
-      ])
-      emailResults.forEach((result) => {
-        if (result.status === 'rejected') console.warn('[Resend] Payment notification failed:', result.reason)
-        else if (!result.value.success) console.warn('[Resend] Payment notification failed:', result.value.error)
-      })
+      if (fullOrder) {
+        fullOrder.paidAt = paidAt
+        const emailResults = await Promise.allSettled([
+          sendPaymentReceiptEmail(fullOrder, transaction),
+          sendAdminOrderNotification(fullOrder),
+        ])
+        emailResults.forEach((result) => {
+          if (result.status === 'rejected') console.warn('[Resend] Payment notification failed:', result.reason)
+          else if (!result.value.success) console.warn('[Resend] Payment notification failed:', result.value.error)
+        })
+      }
+    } catch (emailErr) {
+      console.warn('[Resend] Payment notification dispatch error:', emailErr)
     }
-  } catch (emailErr) {
-    console.warn('[Resend] Payment notification dispatch error:', emailErr)
   }
 
   return prismaUpdated

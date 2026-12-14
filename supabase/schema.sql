@@ -149,7 +149,7 @@ VALUES
   ),
   (
     'Cocoa Drink',
-    'Rich, smooth, and creamy chilled cocoa drink made from premium cocoa.',
+    'Rich, smooth, and creamy chilled cocoa drink made from premium cocoa (250ml bottle).',
     2.50,
     'https://coresg-normal.trae.ai/api/ide/v1/text_to_image?prompt=rich%20creamy%20cocoa%20drink%20in%20a%20glass&image_size=square_hd',
     'Drink',
@@ -158,7 +158,7 @@ VALUES
   ),
   (
     'Vanilla Yoghurt',
-    'Smooth, creamy artisanal yoghurt infused with natural sweet vanilla.',
+    'Smooth, creamy artisanal yoghurt infused with natural sweet vanilla (250ml pot).',
     3.00,
     'https://coresg-normal.trae.ai/api/ide/v1/text_to_image?prompt=smooth%20vanilla%20yoghurt%20in%20a%20bowl&image_size=square_hd',
     'Drink',
@@ -167,7 +167,7 @@ VALUES
   ),
   (
     'Strawberry Yoghurt',
-    'Refreshing, velvety yoghurt bursting with real strawberry flavor.',
+    'Refreshing, velvety yoghurt bursting with real strawberry flavor (250ml pot).',
     3.00,
     'https://coresg-normal.trae.ai/api/ide/v1/text_to_image?prompt=delicious%20strawberry%20yoghurt%20in%20a%20bowl&image_size=square_hd',
     'Drink',
