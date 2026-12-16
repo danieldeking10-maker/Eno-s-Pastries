@@ -1158,17 +1158,26 @@ export async function getOrdersFromSupabase(filter?: {
     const client = getSupabaseClient()
     let q = client.from('orders').select('*, items:order_items(*)').order('createdat', { ascending: false })
 
-    if (filter?.email && filter?.phone) {
-      q = q.or(`customeremail.ilike.%${filter.email}%,customerphone.ilike.%${filter.phone}%`)
-    } else if (filter?.email) {
-      q = q.ilike('customeremail', `%${filter.email}%`)
-    } else if (filter?.phone) {
-      q = q.ilike('customerphone', `%${filter.phone}%`)
-    } else if (filter?.query) {
-      if (filter.isAdmin) {
+    if (filter?.isAdmin) {
+      if (filter?.email && filter?.phone) {
+        q = q.or(`customeremail.ilike.%${filter.email}%,customerphone.ilike.%${filter.phone}%`)
+      } else if (filter?.email) {
+        q = q.ilike('customeremail', `%${filter.email}%`)
+      } else if (filter?.phone) {
+        q = q.ilike('customerphone', `%${filter.phone}%`)
+      } else if (filter?.query) {
         q = q.or(`customeremail.ilike.%${filter.query}%,customerphone.ilike.%${filter.query}%,customername.ilike.%${filter.query}%,id.ilike.%${filter.query}%,paystackreference.ilike.%${filter.query}%`)
-      } else {
-        q = q.or(`customeremail.ilike.%${filter.query}%,customerphone.ilike.%${filter.query}%`)
+      }
+    } else {
+      // Exact match only for non-admin lookups (prevents wildcard/substring enumeration)
+      if (filter?.email && filter?.phone) {
+        q = q.or(`customeremail.ilike.${filter.email},customerphone.eq.${filter.phone}`)
+      } else if (filter?.email) {
+        q = q.ilike('customeremail', filter.email)
+      } else if (filter?.phone) {
+        q = q.eq('customerphone', filter.phone)
+      } else if (filter?.query) {
+        q = q.or(`customeremail.ilike.${filter.query},customerphone.eq.${filter.query},id.eq.${filter.query}`)
       }
     }
 

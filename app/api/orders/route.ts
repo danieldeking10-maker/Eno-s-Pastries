@@ -17,42 +17,64 @@ export async function GET(request: Request) {
       return NextResponse.json({ error: 'Admin authentication required' }, { status: 401 })
     }
 
-    let where: any = undefined
-
-    if (email && phone) {
-      where = {
-        OR: [
-          { customerEmail: { contains: email } },
-          { customerPhone: { contains: phone } },
-        ],
-      }
-    } else if (email) {
-      where = {
-        customerEmail: { contains: email },
-      }
-    } else if (phone) {
-      where = {
-        customerPhone: { contains: phone },
-      }
-    } else if (query) {
-      const searchFields: Array<{
-        customerEmail?: { contains: string }
-        customerPhone?: { contains: string }
-        customerName?: { contains: string }
-        id?: { contains: string }
-        paystackReference?: { contains: string }
-      }> = [
-        { customerEmail: { contains: query } },
-        { customerPhone: { contains: query } },
-      ]
-      if (isAdmin) {
-        searchFields.push(
-          { customerName: { contains: query } },
-          { id: { contains: query } },
-          { paystackReference: { contains: query } },
+    // Prevent non-admin enumeration of customer orders using short/wildcard queries
+    if (!isAdmin) {
+      const lookupVal = email || phone || query || ''
+      if (lookupVal.length < 5) {
+        return NextResponse.json(
+          { error: 'Please provide a full email address, phone number, or order ID' },
+          { status: 400 }
         )
       }
-      where = { OR: searchFields }
+    }
+
+    let where: any = undefined
+
+    if (isAdmin) {
+      if (email && phone) {
+        where = {
+          OR: [
+            { customerEmail: { contains: email } },
+            { customerPhone: { contains: phone } },
+          ],
+        }
+      } else if (email) {
+        where = { customerEmail: { contains: email } }
+      } else if (phone) {
+        where = { customerPhone: { contains: phone } }
+      } else if (query) {
+        where = {
+          OR: [
+            { customerEmail: { contains: query } },
+            { customerPhone: { contains: query } },
+            { customerName: { contains: query } },
+            { id: { contains: query } },
+            { paystackReference: { contains: query } },
+          ],
+        }
+      }
+    } else {
+      // Non-admin customers must match exact email, exact phone, or exact order ID
+      if (email && phone) {
+        where = {
+          OR: [
+            { customerEmail: email },
+            { customerPhone: phone },
+          ],
+        }
+      } else if (email) {
+        where = { customerEmail: email }
+      } else if (phone) {
+        where = { customerPhone: phone }
+      } else if (query) {
+        where = {
+          OR: [
+            { customerEmail: query },
+            { customerPhone: query },
+            { id: query },
+          ],
+        }
+      }
     }
 
     let orders: any[] = []

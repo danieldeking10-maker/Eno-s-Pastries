@@ -22,8 +22,8 @@ import {
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
   const router = useRouter()
   const [isAuthenticated, setIsAuthenticated] = useState<boolean | null>(null)
-  const [adminEmail, setAdminEmail] = useState('danieldeking10@gmail.com')
-  const [passcode, setPasscode] = useState('pastryadmin2026')
+  const [adminEmail, setAdminEmail] = useState('')
+  const [passcode, setPasscode] = useState('')
   const [showPasscode, setShowPasscode] = useState(false)
   const [error, setError] = useState<string | null>(null)
 

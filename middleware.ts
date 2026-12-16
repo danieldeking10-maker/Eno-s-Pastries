@@ -8,6 +8,9 @@ function decodeBase64Url(value: string) {
 }
 
 async function verifyHmac(payload: string, signature: string, secret: string): Promise<boolean> {
+  if (!/^[0-9a-f]{64}$/i.test(signature)) {
+    return false
+  }
   const key = await crypto.subtle.importKey(
     'raw',
     new TextEncoder().encode(secret),
@@ -15,7 +18,9 @@ async function verifyHmac(payload: string, signature: string, secret: string): P
     false,
     ['verify']
   )
-  const sigBytes = new Uint8Array(signature.match(/.{2}/g)!.map((b) => parseInt(b, 16)))
+  const pairs = signature.match(/.{2}/g)
+  if (!pairs) return false
+  const sigBytes = new Uint8Array(pairs.map((b) => parseInt(b, 16)))
   return crypto.subtle.verify('HMAC', key, sigBytes, new TextEncoder().encode(payload))
 }
 

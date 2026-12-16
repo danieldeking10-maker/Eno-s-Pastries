@@ -3,9 +3,18 @@ import { createSessionCookieValue, hashPassword } from '@/lib/auth'
 import { isAdminEmail } from '@/lib/admin-access'
 import prisma from '@/lib/prisma'
 import { supabase } from '@/lib/supabase'
+import { checkRateLimit, getClientIp } from '@/lib/rate-limit'
 
 export async function POST(request: Request) {
   try {
+    const rl = checkRateLimit(`signup:${getClientIp(request)}`, 5, 15 * 60 * 1000)
+    if (!rl.allowed) {
+      return NextResponse.json(
+        { error: `Too many signup attempts. Try again in ${rl.retryAfterSeconds}s.` },
+        { status: 429, headers: { 'Retry-After': String(rl.retryAfterSeconds) } }
+      )
+    }
+
     const body = await request.json().catch(() => ({}))
     const email = String(body?.email ?? '').trim().toLowerCase()
     const password = String(body?.password ?? '')
@@ -15,8 +24,12 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Email and password are required' }, { status: 400 })
     }
 
-    if (password.length < 4) {
-      return NextResponse.json({ error: 'Password must be at least 4 characters long' }, { status: 400 })
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      return NextResponse.json({ error: 'Please enter a valid email address' }, { status: 400 })
+    }
+
+    if (password.length < 8) {
+      return NextResponse.json({ error: 'Password must be at least 8 characters long' }, { status: 400 })
     }
 
     // Check Prisma existing user if available

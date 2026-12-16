@@ -8,11 +8,26 @@ import {
   getAdminSecret,
 } from '@/lib/auth'
 import { getPrimaryAdminEmail } from '@/lib/admin-access'
+import { checkRateLimit, getClientIp } from '@/lib/rate-limit'
 
 const DEFAULT_ADMIN_PASSCODE = 'pastryadmin2026'
 
 export async function POST(request: Request) {
-  const expectedPasscode = process.env.ADMIN_PASSCODE || DEFAULT_ADMIN_PASSCODE
+  const clientIp = getClientIp(request)
+  const rl = checkRateLimit(`admin-login:${clientIp}`, 5, 15 * 60 * 1000)
+  if (!rl.allowed) {
+    return NextResponse.json(
+      { error: `Too many login attempts. Try again in ${rl.retryAfterSeconds}s.` },
+      { status: 429, headers: { 'Retry-After': String(rl.retryAfterSeconds) } }
+    )
+  }
+
+  const configuredPasscode = (process.env.ADMIN_PASSCODE || '').trim()
+  const expectedPasscode = configuredPasscode || (process.env.NODE_ENV !== 'production' ? DEFAULT_ADMIN_PASSCODE : '')
+  if (!expectedPasscode) {
+    return NextResponse.json({ error: 'ADMIN_PASSCODE is not configured on the server.' }, { status: 500 })
+  }
+
   const cookieStore = await cookies()
   const signedInUser = readSessionCookieValue(cookieStore.get('auth_session')?.value)
 
@@ -24,13 +39,10 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: 'Admin passcode is required' }, { status: 400 })
   }
 
-  // Validate passcode against configured system passcode or default dev passcode
-  const validPasscodes = [expectedPasscode, DEFAULT_ADMIN_PASSCODE].filter(Boolean)
-  const isMatch = validPasscodes.some((expected) => {
-    const expectedHash = crypto.createHash('sha256').update(expected).digest()
-    const suppliedHash = crypto.createHash('sha256').update(passcode).digest()
-    return crypto.timingSafeEqual(suppliedHash, expectedHash)
-  })
+  // Validate passcode strictly against configured ADMIN_PASSCODE (only allow dev default when unset in non-prod)
+  const expectedHash = crypto.createHash('sha256').update(expectedPasscode).digest()
+  const suppliedHash = crypto.createHash('sha256').update(passcode).digest()
+  const isMatch = crypto.timingSafeEqual(suppliedHash, expectedHash)
 
   if (!isMatch) {
     return NextResponse.json({ error: 'Invalid admin passcode. Please check and try again.' }, { status: 401 })

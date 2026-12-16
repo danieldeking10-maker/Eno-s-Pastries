@@ -8,9 +8,17 @@ import {
 import { isAdminEmail } from '@/lib/admin-access'
 import prisma from '@/lib/prisma'
 import { supabase } from '@/lib/supabase'
+import { checkRateLimit, getClientIp } from '@/lib/rate-limit'
 
 export async function POST(request: Request) {
   try {
+    const rl = checkRateLimit(`login:${getClientIp(request)}`, 10, 15 * 60 * 1000)
+    if (!rl.allowed) {
+      return NextResponse.json(
+        { error: `Too many sign-in attempts. Try again in ${rl.retryAfterSeconds}s.` },
+        { status: 429, headers: { 'Retry-After': String(rl.retryAfterSeconds) } }
+      )
+    }
     const body = await request.json().catch(() => ({}))
     const email = String(body?.email ?? '').trim().toLowerCase()
     const password = String(body?.password ?? '')

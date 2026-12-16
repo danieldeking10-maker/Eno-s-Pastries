@@ -12,9 +12,13 @@ import {
 } from '@/lib/email'
 
 export async function GET() {
+  const isAdmin = await hasAdminSession()
+  if (!isAdmin) {
+    return NextResponse.json({ error: 'Admin authentication required' }, { status: 401 })
+  }
+
   const apiKey = getResendApiKey()
   const isConfigured = Boolean(apiKey)
-  const maskedKey = apiKey ? `${apiKey.slice(0, 6)}...${apiKey.slice(-4)}` : null
   const fromEmail = getSenderEmail()
   const adminEmails = getAdminEmails()
 
@@ -27,7 +31,6 @@ export async function GET() {
 
   return NextResponse.json({
     resendConfigured: isConfigured,
-    apiKey: maskedKey,
     fromEmail,
     adminEmails,
     templates: availableTemplates,
