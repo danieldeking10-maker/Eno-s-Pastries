@@ -34,6 +34,7 @@ interface Product {
   category: string
   ingredients: string[]
   available: boolean
+  size?: string | null
 }
 
 // Preset high quality sample bakery & drink photos for quick selection
@@ -879,10 +880,17 @@ export default function AdminProductsPage() {
                     </div>
                   )}
 
-                  {/* Category Badge */}
-                  <span className="absolute top-3 left-3 bg-amber-950/80 backdrop-blur-xs text-amber-100 text-[10px] font-extrabold uppercase px-2.5 py-1 rounded-full border border-amber-800">
-                    {product.category}
-                  </span>
+                  {/* Category & Volume Badges */}
+                  <div className="absolute top-3 left-3 flex items-center gap-1.5">
+                    <span className="bg-amber-950/80 backdrop-blur-xs text-amber-100 text-[10px] font-extrabold uppercase px-2.5 py-1 rounded-full border border-amber-800">
+                      {product.category}
+                    </span>
+                    {product.size && (
+                      <span className="bg-sky-500/90 backdrop-blur-xs text-white text-[10px] font-extrabold px-2 py-1 rounded-full border border-sky-400">
+                        {product.size}
+                      </span>
+                    )}
+                  </div>
 
                   {/* Availability Badge */}
                   <button

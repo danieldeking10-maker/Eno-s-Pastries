@@ -26,9 +26,18 @@ const DRINK_SIZES: Record<string, string> = {
   'strawberry yoghurt': '250ml',
 }
 
-function getDrinkSize(name?: string | null): string | null {
-  if (!name) return null
-  return DRINK_SIZES[name.trim().toLowerCase()] ?? null
+function getDrinkSize(name?: string | null, category?: string | null, description?: string | null): string | null {
+  const combined = `${name || ''} ${description || ''}`
+  const match = combined.match(/\b(\d+(?:\.\d+)?\s?(?:ml|l|cl|oz))\b/i)
+  if (match) return match[1].replace(/\s+/g, '')
+  if (name) {
+    const mapped = DRINK_SIZES[name.trim().toLowerCase()]
+    if (mapped) return mapped
+  }
+  if (category && category.trim().toLowerCase() === 'drink') {
+    return '250ml'
+  }
+  return null
 }
 
 export const DEFAULT_PRODUCTS: ProductRecord[] = [
@@ -180,7 +189,7 @@ function formatProduct(p: any): ProductRecord {
     category: cat,
     ingredients,
     available: p.available !== false,
-    size: p.size ? String(p.size) : getDrinkSize(p.name),
+    size: p.size ? String(p.size) : getDrinkSize(p.name, cat, p.description),
     createdAt: p.createdat || p.createdAt || p.created_at || new Date().toISOString(),
     updatedAt: p.updatedat || p.updatedAt || p.updated_at || new Date().toISOString(),
   }
@@ -196,7 +205,7 @@ function formatPrismaProduct(p: any): ProductRecord {
     category: p.category || 'Pastry',
     ingredients: parseIngredients(p.ingredients),
     available: p.available !== false,
-    size: (p as any).size ? String((p as any).size) : getDrinkSize(p.name),
+    size: (p as any).size ? String((p as any).size) : getDrinkSize(p.name, p.category, p.description),
     createdAt: p.createdAt ? new Date(p.createdAt).toISOString() : new Date().toISOString(),
     updatedAt: p.updatedAt ? new Date(p.updatedAt).toISOString() : new Date().toISOString(),
   }

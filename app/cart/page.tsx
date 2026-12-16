@@ -49,6 +49,7 @@ export default function CartPage() {
         productId: string | null
         name: string
         imageUrl?: string
+        size?: string | null
         quantity: number
         price: number
       }
@@ -65,6 +66,7 @@ export default function CartPage() {
           productId: item.id || null,
           name: item.name,
           imageUrl: item.imageUrl,
+          size: (item as any).size ?? null,
           quantity: 1,
           price: Number(item.price) || 0,
         })
@@ -240,7 +242,14 @@ export default function CartPage() {
                       </div>
                     )}
                     <div>
-                      <h3 className="font-bold text-stone-900">{item.name}</h3>
+                      <div className="flex items-center gap-2">
+                        <h3 className="font-bold text-stone-900">{item.name}</h3>
+                        {item.size && (
+                          <span className="rounded-full bg-sky-50 border border-sky-200 px-2 py-0.5 text-[11px] font-bold text-sky-700">
+                            {item.size}
+                          </span>
+                        )}
+                      </div>
                       <p className="text-sm font-semibold text-amber-800">
                         GH₵{item.price.toFixed(2)} each
                       </p>
