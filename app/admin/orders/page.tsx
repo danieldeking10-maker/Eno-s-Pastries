@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
-import { Printer, X, QrCode, PackageCheck, Truck, RotateCcw, Mail, Check } from 'lucide-react'
+import { Printer, X, QrCode, PackageCheck, Truck, RotateCcw, Mail, Check, ShieldCheck, RefreshCw } from 'lucide-react'
 
 type OrderStatus = 'PENDING' | 'CONFIRMED' | 'PREPARING' | 'READY' | 'DELIVERED' | 'CANCELLED'
 
@@ -29,6 +29,7 @@ type Order = {
   deliveryDate: string | null
   totalAmount: number
   status: OrderStatus
+  paystackReference?: string | null
   paystackTransactionId: string | null
   paidAt: string | null
   items: Array<{
@@ -133,14 +134,17 @@ export default function AdminOrdersPage() {
     }
   }, [])
 
+  const [verifyingOrderId, setVerifyingOrderId] = useState<string | null>(null)
+  const [statusNotice, setStatusNotice] = useState<{ type: 'success' | 'error'; text: string } | null>(null)
+
   const statusOptions: OrderStatus[] = useMemo(
     () => ['PENDING', 'CONFIRMED', 'PREPARING', 'READY', 'DELIVERED', 'CANCELLED'],
     []
   )
 
   const handleStatusChange = async (orderId: string, newStatus: OrderStatus) => {
-    // optimistic UI
-    setOrders((prev) => prev.map((o) => (o.id === orderId ? { ...o, status: newStatus } : o)))
+    setStatusNotice(null)
+    setVerifyingOrderId(orderId)
 
     try {
       const res = await fetch(`/api/orders/${orderId}`, {
@@ -148,19 +152,52 @@ export default function AdminOrdersPage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ status: newStatus }),
       })
-      if (!res.ok) throw new Error('Failed to update order status')
-      const updated = await res.json().catch(() => (null))
-      if (updated?.id) {
-        setOrders((prev) => prev.map((o) => (o.id === orderId ? updated : o)))
+      const payload = await res.json().catch(() => ({}))
+      if (!res.ok) {
+        throw new Error(payload?.error || 'Failed to update order status')
       }
+      if (payload?.id) {
+        setOrders((prev) => prev.map((o) => (o.id === orderId ? payload : o)))
+      }
+      setStatusNotice({
+        type: 'success',
+        text: `Order #${orderId.slice(-6)} updated to ${prettyStatus(newStatus)} (Paystack payment verified).`,
+      })
     } catch (e: any) {
-      // rollback by re-fetching
-      const res2 = await fetch('/api/orders', { cache: 'no-store' })
-      if (res2.ok) {
-        const data2 = await res2.json().catch(() => ([]))
-        if (Array.isArray(data2)) setOrders(data2)
+      const msg = e?.message ?? 'Failed to update order'
+      setStatusNotice({ type: 'error', text: msg })
+      alert(msg)
+    } finally {
+      setVerifyingOrderId(null)
+    }
+  }
+
+  const handleVerifyPaystack = async (orderId: string) => {
+    setStatusNotice(null)
+    setVerifyingOrderId(orderId)
+    try {
+      const res = await fetch(`/api/orders/${orderId}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ verifyOnly: true }),
+      })
+      const payload = await res.json().catch(() => ({}))
+      if (!res.ok) {
+        throw new Error(payload?.error || 'Paystack payment not completed yet')
       }
-      alert(e?.message ?? 'Failed to update order')
+      if (payload?.id) {
+        setOrders((prev) => prev.map((o) => (o.id === orderId ? payload : o)))
+      }
+      setStatusNotice({
+        type: 'success',
+        text: `Paystack confirmed money has landed for Order #${orderId.slice(-6)}! Order is now Confirmed.`,
+      })
+    } catch (e: any) {
+      const msg = e?.message ?? 'Could not verify Paystack payment'
+      setStatusNotice({ type: 'error', text: msg })
+      alert(msg)
+    } finally {
+      setVerifyingOrderId(null)
     }
   }
 
@@ -180,6 +217,26 @@ export default function AdminOrdersPage() {
               <QrCode className="w-4 h-4" /> Scan QR Code Station
             </Link>
           </div>
+
+          {statusNotice && (
+            <div
+              role="alert"
+              className={`mb-6 rounded-xl border px-4 py-3 text-sm font-medium flex items-center justify-between ${
+                statusNotice.type === 'success'
+                  ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
+                  : 'bg-red-50 border-red-200 text-red-900'
+              }`}
+            >
+              <span>{statusNotice.text}</span>
+              <button
+                type="button"
+                onClick={() => setStatusNotice(null)}
+                className="text-xs font-bold opacity-70 hover:opacity-100 ml-4"
+              >
+                ✕
+              </button>
+            </div>
+          )}
 
           {loading && <div className="text-center py-12">Loading...</div>}
           {error && !loading && (
@@ -267,9 +324,27 @@ export default function AdminOrdersPage() {
                       </div>
 
                       <div className="flex flex-col items-end gap-2">
-                        <span className={`text-xs font-medium ${isPaid ? 'text-green-700' : 'text-amber-700'}`}>
-                          Payment: {isPaid ? 'Paid' : 'Unpaid'}
-                        </span>
+                        <div className="flex items-center gap-2">
+                          <span className={`text-xs font-semibold ${isPaid ? 'text-green-700' : 'text-amber-700'}`}>
+                            Payment: {isPaid ? 'Paid (Paystack Verified)' : 'Unpaid'}
+                          </span>
+                          {!isPaid && order.status !== 'CANCELLED' && (
+                            <button
+                              type="button"
+                              disabled={verifyingOrderId === order.id}
+                              onClick={() => handleVerifyPaystack(order.id)}
+                              className="inline-flex items-center gap-1 px-2.5 py-1 bg-sky-600 hover:bg-sky-700 disabled:opacity-50 text-white rounded-lg text-xs font-bold transition-colors cursor-pointer"
+                              title="Check Paystack to confirm if payment has landed"
+                            >
+                              {verifyingOrderId === order.id ? (
+                                <RefreshCw className="w-3 h-3 animate-spin" />
+                              ) : (
+                                <ShieldCheck className="w-3 h-3" />
+                              )}
+                              <span>Check Paystack</span>
+                            </button>
+                          )}
+                        </div>
                         <span
                           className={`px-3 py-1 rounded-full text-sm font-medium ${statusColors[order.status] || 'bg-gray-100 text-gray-800'}`}
                         >
@@ -277,16 +352,17 @@ export default function AdminOrdersPage() {
                         </span>
                         <select
                           value={order.status}
+                          disabled={verifyingOrderId === order.id}
                           onChange={(e) =>
                             handleStatusChange(order.id, e.target.value as OrderStatus)
                           }
-                          className="px-3 py-1 border border-gray-300 rounded-lg text-sm bg-white"
+                          className="px-3 py-1 border border-gray-300 rounded-lg text-sm bg-white disabled:opacity-50"
                         >
                           {statusOptions.map((s) => (
                             <option
                               key={s}
                               value={s}
-                              disabled={!isPaid && !['PENDING', 'CANCELLED'].includes(s)}
+                              disabled={!isPaid && !order.paystackReference && !['PENDING', 'CANCELLED'].includes(s)}
                             >
                               {prettyStatus(s)}
                             </option>

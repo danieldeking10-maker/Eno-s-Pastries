@@ -75,6 +75,7 @@ export default function AdminProductsPage() {
     category: 'Pastry',
     ingredients: '',
     available: true,
+    size: '250ml',
   })
 
   const loadProducts = useCallback(async () => {
@@ -219,6 +220,7 @@ export default function AdminProductsPage() {
     const payload = {
       ...formData,
       price: Number(formData.price) || 0,
+      size: formData.category === 'Drink' ? formData.size.trim() || '250ml' : undefined,
       ingredients: formData.ingredients
         .split(',')
         .map((i) => i.trim())
@@ -295,6 +297,7 @@ export default function AdminProductsPage() {
       category: product.category || 'Pastry',
       ingredients: Array.isArray(product.ingredients) ? product.ingredients.join(', ') : '',
       available: product.available,
+      size: product.size || '250ml',
     })
     setShowForm(true)
     window.scrollTo({ top: 0, behavior: 'smooth' })
@@ -372,6 +375,7 @@ export default function AdminProductsPage() {
       category: 'Pastry',
       ingredients: '',
       available: true,
+      size: '250ml',
     })
   }
 
@@ -554,6 +558,39 @@ export default function AdminProductsPage() {
                     className="w-full px-4 py-3 border-2 border-stone-200 rounded-xl focus:border-amber-600 focus:outline-none text-stone-900 text-sm"
                   />
                 </div>
+
+                {/* Drink Volume / Size Selector (shown for Drinks) */}
+                {formData.category === 'Drink' && (
+                  <div className="md:col-span-2 bg-sky-50/70 p-4 rounded-2xl border border-sky-200">
+                    <label className="block text-xs font-bold uppercase tracking-wider text-sky-900 mb-2">
+                      Drink Size / Volume
+                    </label>
+                    <div className="flex flex-wrap items-center gap-2 mb-3">
+                      {['200ml', '250ml', '330ml', '500ml', '750ml', '1L'].map((preset) => (
+                        <button
+                          key={preset}
+                          type="button"
+                          onClick={() => setFormData((prev) => ({ ...prev, size: preset }))}
+                          className={`px-3.5 py-1.5 rounded-xl text-xs font-bold border transition-all cursor-pointer ${
+                            formData.size.toLowerCase() === preset.toLowerCase()
+                              ? 'bg-sky-600 text-white border-sky-700 shadow-xs'
+                              : 'bg-white text-sky-900 border-sky-200 hover:bg-sky-100'
+                          }`}
+                        >
+                          {preset}
+                        </button>
+                      ))}
+                    </div>
+                    <input
+                      type="text"
+                      name="size"
+                      value={formData.size}
+                      onChange={handleInputChange}
+                      placeholder="Or enter custom volume (e.g. 350ml, 1.5L)"
+                      className="w-full sm:w-64 px-4 py-2 border-2 border-sky-200 rounded-xl focus:border-sky-600 focus:outline-none text-stone-900 text-xs font-semibold bg-white"
+                    />
+                  </div>
+                )}
 
                 {/* Description */}
                 <div className="md:col-span-2">

@@ -40,6 +40,20 @@ function getDrinkSize(name?: string | null, category?: string | null, descriptio
   return null
 }
 
+function applySizeToDescription(description: string, category: string, size?: string | null): string {
+  const trimmedDesc = description.trim()
+  const cleanSize = size ? size.trim().replace(/\s+/g, '') : ''
+  if (!cleanSize || category.trim().toLowerCase() !== 'drink') {
+    return trimmedDesc
+  }
+  // Replace existing trailing or parenthesized volume tag, or append cleanly
+  const withoutExisting = trimmedDesc
+    .replace(/\s*\(\s*\d+(?:\.\d+)?\s?(?:ml|l|cl|oz)(?:\s+(?:bottle|pot|cup|can))?\s*\)\s*/gi, ' ')
+    .replace(/\s+\b\d+(?:\.\d+)?\s?(?:ml|l|cl|oz)\b\s*$/i, '')
+    .trim()
+  return withoutExisting ? `${withoutExisting} (${cleanSize})` : `(${cleanSize})`
+}
+
 export const DEFAULT_PRODUCTS: ProductRecord[] = [
   {
     id: '462cd743-4881-4285-a334-cc615c57cae3',
@@ -559,6 +573,7 @@ export async function createProduct(data: {
   category?: string
   ingredients?: string[] | string
   available?: boolean
+  size?: string | null
 }): Promise<ProductRecord> {
   // Use standard RFC UUID v4 to satisfy both UUID and TEXT column types in PostgreSQL
   const generatedId = crypto.randomUUID()
@@ -566,7 +581,8 @@ export async function createProduct(data: {
   const ingredientsArray = parseIngredients(data.ingredients || [])
   const ingredientsStr = JSON.stringify(ingredientsArray)
   const category = data.category?.trim() || 'Pastry'
-  const description = data.description?.trim() || ''
+  const description = applySizeToDescription(data.description?.trim() || '', category, data.size)
+  const resolvedSize = getDrinkSize(data.name, category, description) || (data.size ? data.size.trim() : null)
   const imageUrl = data.imageUrl?.trim() || ''
   const available = data.available !== false
   const nowIso = new Date().toISOString()
@@ -580,6 +596,7 @@ export async function createProduct(data: {
     category,
     ingredients: ingredientsArray,
     available,
+    size: resolvedSize,
     createdAt: nowIso,
     updatedAt: nowIso,
     _supabaseSynced: false,
@@ -689,16 +706,24 @@ export async function updateProduct(
   const ingredientsArray = updates.ingredients !== undefined ? parseIngredients(updates.ingredients) : (existing ? existing.ingredients : [])
   const ingredientsStr = JSON.stringify(ingredientsArray)
   const nowIso = new Date().toISOString()
+  const nextCategory = updates.category !== undefined ? String(updates.category).trim() || 'Pastry' : (existing?.category || 'Pastry')
+  const rawDescription = updates.description !== undefined ? String(updates.description || '') : (existing?.description || '')
+  const nextDescription = updates.size !== undefined
+    ? applySizeToDescription(rawDescription, nextCategory, updates.size)
+    : rawDescription
+  const nextName = updates.name !== undefined ? String(updates.name).trim() : (existing?.name || 'Bakery Item')
+  const resolvedSize = getDrinkSize(nextName, nextCategory, nextDescription)
 
   let updatedRecord: ProductRecord = {
     id,
-    name: updates.name !== undefined ? String(updates.name).trim() : (existing?.name || 'Bakery Item'),
-    description: updates.description !== undefined ? String(updates.description || '') : (existing?.description || ''),
+    name: nextName,
+    description: nextDescription,
     price,
     imageUrl: updates.imageUrl !== undefined ? String(updates.imageUrl || '') : (existing?.imageUrl || ''),
-    category: updates.category !== undefined ? String(updates.category).trim() || 'Pastry' : (existing?.category || 'Pastry'),
+    category: nextCategory,
     ingredients: ingredientsArray,
     available: updates.available !== undefined ? updates.available : (existing ? existing.available : true),
+    size: resolvedSize,
     createdAt: existing?.createdAt || nowIso,
     updatedAt: nowIso,
     _supabaseSynced: false,
@@ -710,11 +735,11 @@ export async function updateProduct(
       updatedat: nowIso,
     }
 
-    if (updates.name !== undefined) supaPayload.name = String(updates.name).trim()
-    if (updates.description !== undefined) supaPayload.description = String(updates.description || '')
+    if (updates.name !== undefined) supaPayload.name = nextName
+    if (updates.description !== undefined || updates.size !== undefined) supaPayload.description = nextDescription
     if (updates.price !== undefined) supaPayload.price = price
     if (updates.imageUrl !== undefined) supaPayload.imageurl = String(updates.imageUrl || '')
-    if (updates.category !== undefined) supaPayload.category = String(updates.category).trim() || 'Pastry'
+    if (updates.category !== undefined) supaPayload.category = nextCategory
     if (updates.ingredients !== undefined) supaPayload.ingredients = ingredientsArray
     if (updates.available !== undefined) supaPayload.available = updates.available
 

@@ -51,7 +51,8 @@ export async function PUT(
     const { id } = await params
     const body = await request.json().catch(() => ({}))
 
-    const status = body?.status
+    const verifyOnly = Boolean(body?.verifyOnly)
+    const status = body?.status || (verifyOnly ? 'CONFIRMED' : undefined)
     if (!status) {
       return NextResponse.json({ error: 'Missing status' }, { status: 400 })
     }
@@ -76,25 +77,52 @@ export async function PUT(
       return NextResponse.json({ error: 'Order not found' }, { status: 404 })
     }
 
+    const fulfillmentStages = ['CONFIRMED', 'PREPARING', 'READY', 'DELIVERED']
     let paymentVerified = Boolean(order.paystackTransactionId && order.paidAt)
-    if (status === 'CONFIRMED' && !paymentVerified) {
+
+    if (fulfillmentStages.includes(status)) {
       if (!order.paystackReference) {
-        return NextResponse.json({ error: 'A successful Paystack payment is required before confirmation' }, { status: 409 })
+        return NextResponse.json(
+          { error: 'No Paystack payment reference found. Customer must complete payment before processing.' },
+          { status: 409 }
+        )
       }
 
+      // Check Paystack directly to confirm money has landed before advancing to the next stage
       const transaction = await verifyPaystackTransaction(order.paystackReference)
-      if (!transaction || transaction.status !== 'success' || !transactionMatchesOrder(transaction, order.paystackReference, order)) {
-        return NextResponse.json({ error: 'A successful Paystack payment is required before confirmation' }, { status: 409 })
-      }
+      if (transaction) {
+        if (transaction.status !== 'success') {
+          return NextResponse.json(
+            {
+              error: `Paystack transaction not completed (status: ${transaction.status || 'unpaid'}). Money has not landed yet.`,
+              paystackStatus: transaction.status || 'unknown',
+            },
+            { status: 409 }
+          )
+        }
 
-      paymentVerified = await recordVerifiedPayment(order.paystackReference, order.id, transaction)
-      if (!paymentVerified) {
-        return NextResponse.json({ error: 'Payment could not be recorded; order remains unconfirmed' }, { status: 409 })
-      }
-    }
+        if (!transactionMatchesOrder(transaction, order.paystackReference, order)) {
+          return NextResponse.json(
+            { error: 'Paystack transaction amount or customer details do not match this order.' },
+            { status: 409 }
+          )
+        }
 
-    if (['PREPARING', 'READY', 'DELIVERED'].includes(status) && !paymentVerified) {
-      return NextResponse.json({ error: 'A successful Paystack payment is required before fulfillment' }, { status: 409 })
+        if (!paymentVerified) {
+          paymentVerified = await recordVerifiedPayment(order.paystackReference, order.id, transaction)
+          if (!paymentVerified) {
+            return NextResponse.json(
+              { error: 'Payment verified on Paystack, but failed to record locally; order remains unconfirmed.' },
+              { status: 409 }
+            )
+          }
+        }
+      } else if (!paymentVerified) {
+        return NextResponse.json(
+          { error: 'Could not confirm Paystack payment. Please verify the transaction completed before processing.' },
+          { status: 409 }
+        )
+      }
     }
 
     let updated: any = null

@@ -75,6 +75,7 @@ export async function POST(request: Request) {
       category: product.category ? String(product.category) : 'Pastry',
       ingredients: product.ingredients as string[] | string | undefined,
       available: product.available !== false,
+      size: product.size ? String(product.size) : undefined,
     });
 
     try {

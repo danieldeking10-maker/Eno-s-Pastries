@@ -292,15 +292,16 @@ export default function DeliveryClusterMap() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ status: newStatus }),
       })
-      if (!res.ok) throw new Error('Failed to update status')
+      const payload = await res.json().catch(() => ({}))
+      if (!res.ok) throw new Error(payload?.error || 'Failed to update status')
 
       await fetchOrders()
       if (selectedOrder && selectedOrder.id === orderId) {
         setSelectedOrder((prev) => prev ? { ...prev, status: newStatus } : null)
       }
-    } catch (err) {
+    } catch (err: any) {
       console.error(err)
-      alert('Could not update order status.')
+      alert(err?.message || 'Could not update order status.')
     } finally {
       setUpdatingOrderId(null)
     }
